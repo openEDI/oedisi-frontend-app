@@ -23,13 +23,19 @@ def _isolated_paths(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     server_main.runs.clear()
 
 
-def _write_template_json(user: str, template_id: str) -> None:
+def _write_template_json(
+    user: str,
+    template_id: str,
+    *,
+    name: str = "Test Template",
+    nodes: list[dict] | None = None,
+) -> None:
     template = {
         "id": template_id,
-        "name": "Test Template",
+        "name": name,
         "description": "desc",
         "createdAt": "2026-01-01T00:00:00.000Z",
-        "nodes": [],
+        "nodes": nodes or [],
         "edges": [],
     }
     path = server_main._user_templates_dir(user) / f"{template_id}.json"
@@ -42,6 +48,80 @@ def _write_notebook(path: Path, code: str) -> None:
     nb.cells = [nbformat.v4.new_code_cell(code)]
     path.parent.mkdir(parents=True, exist_ok=True)
     nbformat.write(nb, str(path))
+
+
+def _write_ieee123_wls_template(user: str, template_id: str, name: str) -> None:
+    _write_template_json(
+        user,
+        template_id,
+        name=name,
+        nodes=[
+            {
+                "data": {
+                    "componentType": "Feeder",
+                    "config": {"opendss_location": "gadal_ieee123/qsts"},
+                }
+            },
+            {"data": {"componentType": "StateEstimatorComponent"}},
+        ],
+    )
+
+
+def _write_ieee123_wls_starter() -> Path:
+    path = server_main.DATA_DIR / "notebooks" / "ieee123_dsse_wls.ipynb"
+    _write_notebook(path, 'DATA_DIR = r""\nprint("IEEE 123 WLS starter")')
+    return path
+
+
+@pytest.mark.parametrize("name", ["NLR DSSE IEEE 123", "NREL DSSE IEEE 123"])
+def test_create_template_notebook_uses_ieee123_wls_starter(name: str) -> None:
+    user = "dev"
+    template_id = "1783971109414"
+    _write_ieee123_wls_template(user, template_id, name)
+    starter = _write_ieee123_wls_starter()
+
+    response = server_main.create_template_notebook(template_id, user)
+
+    assert response["created"] is True
+    notebook_path = server_main._template_notebook_path(user, template_id)
+    notebook = nbformat.read(str(notebook_path), as_version=4)
+    assert notebook.cells[0].source == nbformat.read(
+        str(starter), as_version=4
+    ).cells[0].source
+
+
+def test_run_uses_ieee123_wls_starter_without_opening_template_notebook() -> None:
+    user = "dev"
+    template_id = "1777321557901"
+    _write_ieee123_wls_template(user, template_id, "NREL DSSE IEEE 123")
+    _write_ieee123_wls_starter()
+    run_dir = server_main._user_runs_dir(user) / "run-id"
+
+    copied = server_main._copy_template_notebook_to_run(user, template_id, run_dir)
+
+    assert copied is True
+    notebook = nbformat.read(
+        str(server_main._notebook_path(user, "run-id")), as_version=4
+    )
+    code = "\n".join(
+        cell.source for cell in notebook.cells if cell.cell_type == "code"
+    )
+    assert f'DATA_DIR = r"{run_dir}"' in code
+    assert 'print("IEEE 123 WLS starter")' in code
+
+
+def test_create_template_notebook_keeps_blank_default_for_other_templates() -> None:
+    user = "dev"
+    template_id = "1234567890"
+    _write_template_json(user, template_id)
+
+    response = server_main.create_template_notebook(template_id, user)
+
+    assert response["created"] is True
+    notebook = nbformat.read(
+        str(server_main._template_notebook_path(user, template_id)), as_version=4
+    )
+    assert notebook.cells[0].source.startswith("# Analysis Notebook")
 
 
 def test_delete_template_removes_template_notebook_artifacts() -> None:

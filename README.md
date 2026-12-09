@@ -162,7 +162,8 @@ View and analyze simulation outputs:
 
 Embedded JupyterLab environment for custom analysis:
 
-- Auto-creates a blank notebook pre-populated with the run's data path
+- Auto-creates a notebook pre-populated with the run's data path
+- NLR/NREL IEEE 123 WLS templates start with a notebook that loads Recorder outputs, compares estimated voltage magnitudes with feeder references, and plots timestep errors and voltage profiles
 - Full JupyterLab editing and execution inside the browser
 - Notebooks are saved at `server/runs/<user>/<run_id>/notebook.ipynb`
 - Changes persist across sessions

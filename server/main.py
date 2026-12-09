@@ -1367,16 +1367,50 @@ def _make_blank_notebook(data_dir: Path) -> nbformat.NotebookNode:
     return nb
 
 
+def _ieee123_wls_starter_path(user: str, template_id: str) -> Path | None:
+    """Return the bundled notebook for the NLR/NREL IEEE 123 WLS templates."""
+    template_path = _template_path(user, template_id)
+    if not template_path.exists():
+        return None
+
+    template = json.loads(template_path.read_text())
+    supported_names = {"nlr dsse ieee 123", "nrel dsse ieee 123"}
+    if str(template.get("name", "")).strip().lower() not in supported_names:
+        return None
+
+    nodes = template.get("nodes", [])
+    has_estimator = any(
+        node.get("data", {}).get("componentType") == "StateEstimatorComponent"
+        for node in nodes
+    )
+    has_ieee123_feeder = any(
+        node.get("data", {}).get("componentType") == "Feeder"
+        and "ieee123"
+        in str(
+            node.get("data", {}).get("config", {}).get("opendss_location", "")
+        ).lower()
+        for node in nodes
+    )
+    if not has_estimator or not has_ieee123_feeder:
+        return None
+    return DATA_DIR / "notebooks" / "ieee123_dsse_wls.ipynb"
+
+
 def _copy_template_notebook_to_run(user: str, template_id: str, run_dir: Path) -> bool:
     """Copy the template notebook into a run directory, updating DATA_DIR.
 
-    Returns True if a template notebook was found and copied.
+    Returns True if a template notebook or bundled starter was copied.
     """
     src = _template_notebook_path(user, template_id)
-    if not src.exists():
-        return False
+    if src.exists():
+        nb = nbformat.read(str(src), as_version=4)
+    else:
+        starter = _ieee123_wls_starter_path(user, template_id)
+        if starter is None:
+            return False
+        nb = nbformat.read(str(starter), as_version=4)
+
     dest = run_dir / NOTEBOOK_FILENAME
-    nb = nbformat.read(str(src), as_version=4)
     data_dir = run_dir
     for cell in nb.cells:
         if cell.cell_type == "code" and "DATA_DIR" in cell.source:
@@ -1511,20 +1545,24 @@ def create_template_notebook(
             "created": False,
             "jupyter_url": _jupyter_template_notebook_url(user, template_id),
         }
-    nb = _make_blank_notebook(Path("<run data will appear here>"))
-    # Replace the placeholder with a generic comment for templates
-    nb.cells[0] = nbformat.v4.new_markdown_cell(
-        "# Analysis Notebook\n\n"
-        "This notebook is attached to a simulation template.\n"
-        "When a simulation runs, `DATA_DIR` will be updated to point to the run's output."
-    )
-    nb.cells[1] = nbformat.v4.new_code_cell(
-        "import pyarrow.feather as pf\n"
-        "import pandas as pd\n"
-        "import matplotlib.pyplot as plt\n\n"
-        '# DATA_DIR will be set automatically when copied to a run\n'
-        'DATA_DIR = r""\n'
-    )
+    starter = _ieee123_wls_starter_path(user, template_id)
+    if starter is not None:
+        nb = nbformat.read(str(starter), as_version=4)
+    else:
+        nb = _make_blank_notebook(Path("<run data will appear here>"))
+        # Replace the placeholder with a generic comment for templates
+        nb.cells[0] = nbformat.v4.new_markdown_cell(
+            "# Analysis Notebook\n\n"
+            "This notebook is attached to a simulation template.\n"
+            "When a simulation runs, `DATA_DIR` will be updated to point to the run's output."
+        )
+        nb.cells[1] = nbformat.v4.new_code_cell(
+            "import pyarrow.feather as pf\n"
+            "import pandas as pd\n"
+            "import matplotlib.pyplot as plt\n\n"
+            '# DATA_DIR will be set automatically when copied to a run\n'
+            'DATA_DIR = r""\n'
+        )
     path.parent.mkdir(parents=True, exist_ok=True)
     nbformat.write(nb, str(path))
     return {
