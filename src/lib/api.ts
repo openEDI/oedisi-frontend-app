@@ -14,6 +14,10 @@ export interface RunSummary {
   run_dir: string
 }
 
+export interface RunAvailability {
+  available: boolean
+}
+
 export interface ResultEntry {
   id: string
   label: string
@@ -71,9 +75,17 @@ export const api = {
 
   // Save a template
   async saveTemplate(
-    template: TemplateData
+    template: TemplateData,
+    originalTemplateId: string | null
   ): Promise<{ success: boolean; id: string }> {
-    const response = await fetch(`${API_BASE_URL}/templates`, {
+    const searchString =
+      originalTemplateId === null
+        ? ''
+        : '?' +
+          new URLSearchParams({
+            original_template_id: originalTemplateId,
+          }).toString()
+    const response = await fetch(`${API_BASE_URL}/templates` + searchString, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -122,6 +134,15 @@ export const api = {
       throw new StartError(response.status, errorMessage)
     }
 
+    return await response.json()
+  },
+  async getRunAvailability(): Promise<RunAvailability> {
+    const response = await fetch(`${API_BASE_URL}/run-availability`, {
+      cache: 'no-store',
+    })
+    if (!response.ok) {
+      throw new Error('Failed to get simulation availability')
+    }
     return await response.json()
   },
   async runStatus(run_id: string): Promise<RunSummary> {
@@ -262,11 +283,15 @@ export const api = {
   },
   async createNotebook(
     run_id: string
-  ): Promise<{ exists: boolean; created: boolean; jupyter_url: string }> {
-    const response = await fetch(
-      `${API_BASE_URL}/runs/${run_id}/notebook`,
-      { method: 'POST' }
-    )
+  ): Promise<{
+    exists: boolean
+    created: boolean
+    jupyter_url: string
+    read_only: boolean
+  }> {
+    const response = await fetch(`${API_BASE_URL}/runs/${run_id}/notebook`, {
+      method: 'POST',
+    })
     if (!response.ok) {
       const errorData = await response.json().catch(() => ({}))
       const errorMessage =
@@ -277,11 +302,10 @@ export const api = {
   },
   async getNotebookStatus(
     run_id: string
-  ): Promise<{ exists: boolean; jupyter_url: string }> {
-    const response = await fetch(
-      `${API_BASE_URL}/runs/${run_id}/notebook`,
-      { method: 'GET' }
-    )
+  ): Promise<{ exists: boolean; jupyter_url: string; read_only: boolean }> {
+    const response = await fetch(`${API_BASE_URL}/runs/${run_id}/notebook`, {
+      method: 'GET',
+    })
     if (!response.ok) {
       const errorData = await response.json().catch(() => ({}))
       const errorMessage =
@@ -291,10 +315,9 @@ export const api = {
     return await response.json()
   },
   async deleteNotebook(run_id: string): Promise<void> {
-    const response = await fetch(
-      `${API_BASE_URL}/runs/${run_id}/notebook`,
-      { method: 'DELETE' }
-    )
+    const response = await fetch(`${API_BASE_URL}/runs/${run_id}/notebook`, {
+      method: 'DELETE',
+    })
     if (!response.ok) {
       const errorData = await response.json().catch(() => ({}))
       const errorMessage =
@@ -319,7 +342,12 @@ export const api = {
   },
   async createTemplateNotebook(
     templateId: string
-  ): Promise<{ exists: boolean; created: boolean; jupyter_url: string }> {
+  ): Promise<{
+    exists: boolean
+    created: boolean
+    jupyter_url: string
+    read_only: boolean
+  }> {
     const response = await fetch(
       `${API_BASE_URL}/templates/${templateId}/notebook`,
       { method: 'POST' }
@@ -334,7 +362,7 @@ export const api = {
   },
   async getTemplateNotebookStatus(
     templateId: string
-  ): Promise<{ exists: boolean; jupyter_url: string }> {
+  ): Promise<{ exists: boolean; jupyter_url: string; read_only: boolean }> {
     const response = await fetch(
       `${API_BASE_URL}/templates/${templateId}/notebook`,
       { method: 'GET' }
