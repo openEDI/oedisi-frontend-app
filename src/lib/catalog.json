@@ -94,78 +94,93 @@
       "properties": {
         "name": {
           "title": "Name",
+          "description": "Unique identifier for the federate",
           "type": "string"
         },
         "use_smartds": {
           "default": false,
-          "title": "Use Smartds",
+          "title": "Use SMART-DS",
+          "description": "Download from SMART-DS instead of OEDI-SI",
           "type": "boolean"
         },
         "user_uploads_model": {
           "default": false,
           "title": "User Uploads Model",
+          "description": "Use uploaded OpenDSS file",
           "type": "boolean"
         },
         "profile_location": {
           "default": "gadal_ieee123/profiles",
           "title": "Profile Location",
+          "description": "Path to Load and PV profiles",
           "type": "string"
         },
         "opendss_location": {
           "default": "gadal_ieee123/qsts",
-          "title": "Opendss Location",
+          "title": "OpenDSS Location",
+          "description": "Path to OpenDSS directory",
           "type": "string"
         },
         "existing_feeder_file": {
           "type": "string",
-          "title": "Existing Feeder File"
+          "title": "Existing Feeder File",
+          "description": "Path to Cached/Downloaded Feeder File"
         },
         "sensor_location": {
+          "default": "gadal_ieee123/sensors.json",
           "type": "string",
           "title": "Sensor Location",
-          "default": "gadal_ieee123/sensors.json"
+          "description": "Path to Sensor Location JSON"
         },
         "start_date": {
           "default": "2017-01-01 00:00:00",
           "title": "Start Date",
-          "type": "string"
+          "type": "string",
+          "description": "Date assigned to all output, hour used for simulation start"
         },
         "number_of_timesteps": {
           "default": 1,
           "title": "Number Of Timesteps",
-          "type": "integer"
+          "type": "integer",
+          "description": "Number of timesteps run in simulation"
         },
         "run_freq_sec": {
           "default": 900,
-          "title": "Run Freq Sec",
+          "title": "Timestep (s)",
+          "description": "Number of seconds stepped per simulation timestep in OpenDSS",
           "type": "number",
           "minimum": 0
         },
         "start_time_index": {
           "default": 0,
           "title": "Start Time Index",
+          "description": "Currently unused",
           "type": "integer"
         },
         "topology_output": {
           "default": "topology.json",
           "title": "Topology Output",
+          "description": "Path to save topology data (admittance, base voltages, etc.)",
           "type": "string"
         },
         "use_sparse_admittance": {
           "default": false,
           "title": "Use Sparse Admittance",
+          "description": "Send sparse admittance instead of dense admittance",
           "type": "boolean"
         },
         "tap_setting": {
           "type": "integer",
-          "title": "Tap Setting"
+          "title": "Tap Setting",
+          "description": "Globally applied tap setting"
         },
         "open_lines": {
           "items": {
             "type": "string"
           },
           "type": "array",
-          "title": "Open Lines"
+          "title": "Open Lines",
+          "description": "Lines to open (disable) during simulation"
         }
       },
       "required": [
@@ -252,35 +267,42 @@
     "inputSchema": {
       "$defs": {
         "ControlType": {
-          "description": "Enum for different types of DER control modes.",
-          "enum": [
-            1,
-            2
-          ],
-          "title": "ControlType",
-          "type": "integer"
+          "title": "Control Type (Watt or VAR)",
+          "description": "DER setpoint type sent back to the feeder",
+          "oneOf": [
+            {
+              "const": 1,
+              "title": "Watt: maximize DER real power"
+            },
+            {
+              "const": 2,
+              "title": "VAR: reactive power for voltage regulation"
+            }
+          ]
         }
       },
       "description": "Static configuration parameters defining schema.",
       "properties": {
         "name": {
           "title": "Name",
+          "description": "Unique identifier for the federate",
           "type": "string"
         },
         "deltat": {
           "default": 0.1,
           "minimum": 0.0,
-          "title": "Time Step (s)",
+          "title": "Minimum Time Resolution",
+          "description": "Simulation time resolution",
           "type": "number"
         },
         "control_type": {
           "$ref": "#/$defs/ControlType",
-          "default": 1,
-          "title": "Control Type (Watt or VAR)"
+          "default": 1
         },
         "pf_flag": {
           "default": true,
           "title": "Run Relaxed Power Flow",
+          "description": "Widen voltage limits from 0.95-1.05 to 0.1-1.5 instead of only as a fallback",
           "type": "boolean"
         }
       },
@@ -331,27 +353,32 @@
       "properties": {
         "name": {
           "title": "Name",
+          "description": "Unique identifier for the federate",
           "type": "string"
         },
         "additive_noise_stddev": {
           "default": 0.0,
           "title": "Additive Noise Stddev",
+          "description": "Standard deviation of i.i.d. additive noise",
           "type": "number",
           "minimum": 0.0
         },
         "multiplicative_noise_stddev": {
           "default": 0.0,
           "title": "Multiplicative Noise Stddev",
+          "description": "Standard deviation of i.i.d. multiplicative noise (pre-add)",
           "type": "number",
           "minimum": 0.0
         },
         "measurement_file": {
           "title": "Measurement File",
+          "description": "Path to sensor locations (usually autogenerated by feeder)",
           "type": "string"
         },
         "run_freq_time_step": {
           "default": 1.0,
-          "title": "Run Freq Time Step",
+          "title": "Timestep",
+          "description": "Simulation interval for measurements",
           "type": "number",
           "minimum": 0.0
         }
@@ -592,52 +619,75 @@
       "properties": {
         "name": {
           "title": "Name",
+          "description": "Unique identifier for the federate",
           "type": "string"
         },
         "algorithm_parameters": {
           "title": "Algorithm Parameters",
           "type": "object",
+          "default": {
+            "Vmax": 1.05,
+            "Vmin_act": 0.95,
+            "Vmin": 0.95,
+            "alpha": 0.5,
+            "epsilon": 1e-08,
+            "nu": 0.016,
+            "ratio_t_k": 1000,
+            "units": "PER_UNIT",
+            "base_power": 100.0
+          },
+          "required": [
+            "base_power"
+          ],
           "properties": {
             "Vmax": {
-              "title": "Vmax",
+              "title": "Voltage Maximum",
+              "description": "Upper bound of voltage magnitude during optimization",
               "type": "number",
               "default": 1.05
             },
             "Vmin_act": {
-              "title": "Vmin (active)",
+              "title": "Voltage Minimum Activation Threshold",
+              "description": "Lower bound voltage magnitude to activate controls (should be lower than Vmin)",
               "type": "number",
               "default": 0.95
             },
             "Vmin": {
-              "title": "Vmin",
+              "title": "Voltage Minimum",
+              "description": "Lower bound of voltage magnitude during optimization",
               "type": "number",
               "default": 0.95
             },
             "alpha": {
               "title": "Alpha",
+              "description": "Gradient step-size",
               "type": "number",
               "default": 0.5
             },
             "epsilon": {
               "title": "Epsilon",
+              "description": "Voltage constraint penalty damping",
               "type": "number",
               "default": 1e-08,
               "minimum": 0
             },
             "nu": {
               "title": "Nu",
+              "description": "Currently unused",
               "type": "number",
               "default": 0.016,
               "minimum": 0
             },
             "ratio_t_k": {
               "title": "Ratio t/k",
+              "description": "Number of inner optimization steps per control signal",
               "type": "integer",
               "default": 1000,
               "minimum": 1
             },
             "units": {
               "title": "Units",
+              "description": "Unit setting for voltage inputs",
               "type": "string",
               "enum": [
                 "SI",
@@ -647,6 +697,7 @@
             },
             "base_power": {
               "title": "Base Power",
+              "description": "Internal base power",
               "type": "number",
               "default": 100.0
             }
@@ -1814,19 +1865,22 @@
       "properties": {
         "name": {
           "title": "Name",
+          "description": "Unique identifier for the federate",
           "type": "string"
         },
         "csv_filename": {
-          "title": "Csv Path",
+          "title": "CSV Path",
+          "description": "Path used for .csv",
           "type": "string"
         },
         "feather_filename": {
           "title": "Feather Path",
+          "description": "Path used for .feather",
           "type": "string"
         },
         "time_delta": {
-          "title": "Time Delta",
-          "description": "HELICS time resolution. Default 0.01.",
+          "title": "Minimum Time Resolution",
+          "description": "Simulation time resolution. Default 0.01.",
           "type": "number",
           "default": 0.01
         }
@@ -1880,26 +1934,28 @@
     "inputSchema": {
       "$defs": {
         "AlgorithmParameters": {
-          "description": "Parameters for the state estimation algorithm.",
           "properties": {
             "tol": {
               "default": 5e-07,
-              "title": "Tol",
+              "title": "Tolerance",
+              "description": "Tolerance for stopping inner iterations",
               "type": "number"
             },
             "base_power": {
               "type": "number",
               "default": 100.0,
-              "title": "Base Power"
+              "title": "Base Power",
+              "description": "Internal base power"
             }
           },
-          "title": "AlgorithmParameters",
+          "title": "Algorithm Parameters",
           "type": "object"
         }
       },
       "properties": {
         "name": {
           "title": "Name",
+          "description": "Unique identifier for the federate",
           "type": "string"
         },
         "algorithm_parameters": {
@@ -1945,22 +2001,53 @@
       "properties": {
         "name": {
           "title": "Name",
+          "description": "Unique identifier for the federate",
           "type": "string"
         },
         "filename": {
           "title": "Filename",
+          "description": "Path to input data",
           "type": "string"
         },
         "data_type": {
           "title": "Data Type",
-          "type": "string"
+          "description": "Exchange type sent (MeasurementArray, BusArray, etc.)",
+          "type": "string",
+          "enum": [
+            "MeasurementArray",
+            "BusArray",
+            "EquipmentArray",
+            "EquipmentNodeArray",
+            "VoltagesMagnitude",
+            "VoltagesAngle",
+            "VoltagesReal",
+            "VoltagesImaginary",
+            "CurrentsMagnitude",
+            "CurrentsAngle",
+            "CurrentsReal",
+            "CurrentsImaginary",
+            "ImpedanceMagnitude",
+            "ImpedanceAngle",
+            "ImpedanceReal",
+            "ImpedanceImaginary",
+            "PowersMagnitude",
+            "PowersAngle",
+            "PowersReal",
+            "PowersImaginary",
+            "SolarIrradiances",
+            "Temperatures",
+            "WindSpeeds",
+            "StatesOfCharge"
+          ]
         },
         "number_of_timesteps": {
           "title": "Number Of Timesteps",
+          "description": "Number of rows of input data to send",
           "type": "integer"
         },
         "start_time_index": {
           "title": "Start Time Index",
+          "description": "Start row of input data (zero-indexed)",
           "type": "integer"
         }
       },
