@@ -299,3 +299,4 @@ def test_create_template_rejects_invalid_original_id() -> None:
         server_main.create_template(
             _new_template_payload("333"), "dev", original_template_id="../etc"
         )
+    assert not server_main._template_path("dev", "333").exists()

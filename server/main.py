@@ -449,6 +449,8 @@ def create_template(
     if not template.get("createdAt"):
         template["createdAt"] = _iso(datetime.now(timezone.utc))
 
+    if original_template_id:
+        _validate_template_id(original_template_id)
     _validate_template_payload(template)
     _atomic_write_json(_template_path(user, template["id"]), template)
 
