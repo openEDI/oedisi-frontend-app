@@ -36,3 +36,8 @@ data/templates/dev/*.json
 !data/templates/dev/.gitkeep
 !data/templates/dev/ornl_*.json
 !data/templates/dev/nlpd*.json
+
+# Playwright
+/test-results/
+/playwright-report/
+/playwright/.cache/
