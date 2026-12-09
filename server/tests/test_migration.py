@@ -2,6 +2,11 @@
 
 Fixtures in fixtures/pre_migration/ are the pre-migration versions from main
 (refresh with `git show main:data/templates/dev/<name>.json`).
+
+The hand-edit test uses fixtures/catalog_defaults_at_migration.json, a frozen
+copy of the catalog defaults from when the migration was written. The live
+catalog keeps gaining defaults, and already-stamped templates are never
+re-migrated, so comparing against today's defaults would fail spuriously.
 """
 
 import json
@@ -17,6 +22,9 @@ from main import CONFIG_VERSION, _catalog_defaults, _migrate_template  # noqa: E
 
 FIXTURES = Path(__file__).parent / "fixtures" / "pre_migration"
 MIGRATED_DIR = REPO_ROOT / "data" / "templates" / "dev"
+FROZEN_DEFAULTS = json.loads(
+    (Path(__file__).parent / "fixtures" / "catalog_defaults_at_migration.json").read_text(encoding="utf-8")
+)
 
 TEMPLATE_NAMES = [p.stem for p in sorted(FIXTURES.glob("*.json"))]
 
@@ -26,7 +34,7 @@ def test_migration_matches_hand_edits(name: str) -> None:
     template = json.loads((FIXTURES / f"{name}.json").read_text(encoding="utf-8"))
     expected = json.loads((MIGRATED_DIR / f"{name}.json").read_text(encoding="utf-8"))
 
-    assert _migrate_template(template, _catalog_defaults())
+    assert _migrate_template(template, FROZEN_DEFAULTS)
     assert template == {**expected, "config_version": CONFIG_VERSION}
 
 
