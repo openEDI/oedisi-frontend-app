@@ -94,78 +94,93 @@
       "properties": {
         "name": {
           "title": "Name",
+          "description": "Unique identifier for the federate",
           "type": "string"
         },
         "use_smartds": {
           "default": false,
-          "title": "Use Smartds",
+          "title": "Use SMART-DS",
+          "description": "Download from SMART-DS instead of OEDI-SI",
           "type": "boolean"
         },
         "user_uploads_model": {
           "default": false,
           "title": "User Uploads Model",
+          "description": "Use uploaded OpenDSS file",
           "type": "boolean"
         },
         "profile_location": {
           "default": "gadal_ieee123/profiles",
           "title": "Profile Location",
+          "description": "Path to Load and PV profiles",
           "type": "string"
         },
         "opendss_location": {
           "default": "gadal_ieee123/qsts",
-          "title": "Opendss Location",
+          "title": "OpenDSS Location",
+          "description": "Path to OpenDSS directory",
           "type": "string"
         },
         "existing_feeder_file": {
           "type": "string",
-          "title": "Existing Feeder File"
+          "title": "Existing Feeder File",
+          "description": "Path to Cached/Downloaded Feeder File"
         },
         "sensor_location": {
+          "default": "gadal_ieee123/sensors.json",
           "type": "string",
           "title": "Sensor Location",
-          "default": "gadal_ieee123/sensors.json"
+          "description": "Path to Sensor Location JSON"
         },
         "start_date": {
           "default": "2017-01-01 00:00:00",
           "title": "Start Date",
-          "type": "string"
+          "type": "string",
+          "description": "Date assigned to all output, hour used for simulation start"
         },
         "number_of_timesteps": {
           "default": 1,
           "title": "Number Of Timesteps",
-          "type": "integer"
+          "type": "integer",
+          "description": "Number of timesteps run in simulation"
         },
         "run_freq_sec": {
           "default": 900,
-          "title": "Run Freq Sec",
+          "title": "Timestep (s)",
+          "description": "Number of seconds stepped per simulation timestep in OpenDSS",
           "type": "number",
           "minimum": 0
         },
         "start_time_index": {
           "default": 0,
           "title": "Start Time Index",
+          "description": "Currently unused",
           "type": "integer"
         },
         "topology_output": {
           "default": "topology.json",
           "title": "Topology Output",
+          "description": "Path to save topology data (admittance, base voltages, etc.)",
           "type": "string"
         },
         "use_sparse_admittance": {
           "default": false,
           "title": "Use Sparse Admittance",
+          "description": "Send sparse admittance instead of dense admittance",
           "type": "boolean"
         },
         "tap_setting": {
           "type": "integer",
-          "title": "Tap Setting"
+          "title": "Tap Setting",
+          "description": "Globally applied tap setting"
         },
         "open_lines": {
           "items": {
             "type": "string"
           },
           "type": "array",
-          "title": "Open Lines"
+          "title": "Open Lines",
+          "description": "Lines to open (disable) during simulation"
         }
       },
       "required": [
@@ -252,35 +267,42 @@
     "inputSchema": {
       "$defs": {
         "ControlType": {
-          "description": "Enum for different types of DER control modes.",
-          "enum": [
-            1,
-            2
-          ],
-          "title": "ControlType",
-          "type": "integer"
+          "title": "Control Type (Watt or VAR)",
+          "description": "DER setpoint type sent back to the feeder",
+          "oneOf": [
+            {
+              "const": 1,
+              "title": "Watt: maximize DER real power"
+            },
+            {
+              "const": 2,
+              "title": "VAR: reactive power for voltage regulation"
+            }
+          ]
         }
       },
       "description": "Static configuration parameters defining schema.",
       "properties": {
         "name": {
           "title": "Name",
+          "description": "Unique identifier for the federate",
           "type": "string"
         },
         "deltat": {
           "default": 0.1,
           "minimum": 0.0,
-          "title": "Time Step (s)",
+          "title": "Minimum Time Resolution",
+          "description": "Simulation time resolution",
           "type": "number"
         },
         "control_type": {
           "$ref": "#/$defs/ControlType",
-          "default": 1,
-          "title": "Control Type (Watt or VAR)"
+          "default": 1
         },
         "pf_flag": {
           "default": true,
           "title": "Run Relaxed Power Flow",
+          "description": "Widen voltage limits from 0.95-1.05 to 0.1-1.5 instead of only as a fallback",
           "type": "boolean"
         }
       },
@@ -331,27 +353,32 @@
       "properties": {
         "name": {
           "title": "Name",
+          "description": "Unique identifier for the federate",
           "type": "string"
         },
         "additive_noise_stddev": {
           "default": 0.0,
           "title": "Additive Noise Stddev",
+          "description": "Standard deviation of i.i.d. additive noise",
           "type": "number",
           "minimum": 0.0
         },
         "multiplicative_noise_stddev": {
           "default": 0.0,
           "title": "Multiplicative Noise Stddev",
+          "description": "Standard deviation of i.i.d. multiplicative noise (pre-add)",
           "type": "number",
           "minimum": 0.0
         },
         "measurement_file": {
           "title": "Measurement File",
+          "description": "Path to sensor locations (usually autogenerated by feeder)",
           "type": "string"
         },
         "run_freq_time_step": {
           "default": 1.0,
-          "title": "Run Freq Time Step",
+          "title": "Timestep",
+          "description": "Simulation interval for measurements",
           "type": "number",
           "minimum": 0.0
         }
@@ -592,52 +619,75 @@
       "properties": {
         "name": {
           "title": "Name",
+          "description": "Unique identifier for the federate",
           "type": "string"
         },
         "algorithm_parameters": {
           "title": "Algorithm Parameters",
           "type": "object",
+          "default": {
+            "Vmax": 1.05,
+            "Vmin_act": 0.95,
+            "Vmin": 0.95,
+            "alpha": 0.5,
+            "epsilon": 1e-08,
+            "nu": 0.016,
+            "ratio_t_k": 1000,
+            "units": "PER_UNIT",
+            "base_power": 100.0
+          },
+          "required": [
+            "base_power"
+          ],
           "properties": {
             "Vmax": {
-              "title": "Vmax",
+              "title": "Voltage Maximum",
+              "description": "Upper bound of voltage magnitude during optimization",
               "type": "number",
               "default": 1.05
             },
             "Vmin_act": {
-              "title": "Vmin (active)",
+              "title": "Voltage Minimum Activation Threshold",
+              "description": "Lower bound voltage magnitude to activate controls (should be lower than Vmin)",
               "type": "number",
               "default": 0.95
             },
             "Vmin": {
-              "title": "Vmin",
+              "title": "Voltage Minimum",
+              "description": "Lower bound of voltage magnitude during optimization",
               "type": "number",
               "default": 0.95
             },
             "alpha": {
               "title": "Alpha",
+              "description": "Gradient step-size",
               "type": "number",
               "default": 0.5
             },
             "epsilon": {
               "title": "Epsilon",
+              "description": "Voltage constraint penalty damping",
               "type": "number",
               "default": 1e-08,
               "minimum": 0
             },
             "nu": {
               "title": "Nu",
+              "description": "Currently unused",
               "type": "number",
               "default": 0.016,
               "minimum": 0
             },
             "ratio_t_k": {
               "title": "Ratio t/k",
+              "description": "Number of inner optimization steps per control signal",
               "type": "integer",
               "default": 1000,
               "minimum": 1
             },
             "units": {
               "title": "Units",
+              "description": "Unit setting for voltage inputs",
               "type": "string",
               "enum": [
                 "SI",
@@ -647,6 +697,7 @@
             },
             "base_power": {
               "title": "Base Power",
+              "description": "Internal base power",
               "type": "number",
               "default": 100.0
             }
@@ -980,6 +1031,12 @@
           "port_id": "random_seed",
           "description": "Random seed for reproducibility",
           "unit": ""
+        },
+        {
+          "type": "",
+          "port_id": "control_mode",
+          "description": "Charging control mode: dopf (PSO-optimized) or uncontrolled (greedy baseline)",
+          "unit": ""
         }
       ],
       "dynamic_inputs": [
@@ -1149,28 +1206,12 @@
     "description": "Optimal Power Flow (requires Hub)",
     "definitionFile": "pnnl_dopf_admm.json",
     "definition": {
-      "directory": "admm_federate",
-      "execute_function": "python -m src.admm_federate.opf_federate",
+      "directory": "distopf_federate",
+      "execute_function": "distopf-federate-sim",
       "static_inputs": [
         {
           "type": "",
           "port_id": "name"
-        },
-        {
-          "type": "",
-          "port_id": "deltat"
-        },
-        {
-          "type": "",
-          "port_id": "max_itr"
-        },
-        {
-          "type": "",
-          "port_id": "control_type"
-        },
-        {
-          "type": "",
-          "port_id": "switches"
         },
         {
           "type": "",
@@ -1182,7 +1223,15 @@
         },
         {
           "type": "",
-          "port_id": "relaxed"
+          "port_id": "switches"
+        },
+        {
+          "type": "",
+          "port_id": "vup_tol"
+        },
+        {
+          "type": "",
+          "port_id": "sdn_tol"
         },
         {
           "type": "",
@@ -1202,15 +1251,23 @@
         },
         {
           "type": "",
-          "port_id": "vup_tol"
+          "port_id": "max_itr"
         },
         {
           "type": "",
-          "port_id": "sdn_tol"
+          "port_id": "relaxed"
         },
         {
           "type": "",
           "port_id": "number_of_timesteps"
+        },
+        {
+          "type": "",
+          "port_id": "deltat"
+        },
+        {
+          "type": "",
+          "port_id": "objective"
         }
       ],
       "dynamic_inputs": [
@@ -1287,30 +1344,36 @@
       ]
     },
     "inputSchema": {
-      "description": "Static configuration parameters defining schema.",
+      "$defs": {
+        "ObjectiveType": {
+          "description": "Supported OPF objective types for distopf.",
+          "enum": [
+            "maximize_gen",
+            "minimize_loss",
+            "minimize_curtail",
+            "minimize_load"
+          ],
+          "title": "ObjectiveType",
+          "type": "string"
+        }
+      },
+      "description": "Validated static configuration written by /configure and read by the federate.",
       "properties": {
         "name": {
           "description": "Unique identifier for the federate name",
           "title": "Name",
           "type": "string"
         },
-        "deltat": {
-          "default": 1.0,
-          "description": "Co-simulation time step interval in seconds",
-          "minimum": 0.0,
-          "title": "Time Step (s)",
-          "type": "number"
+        "source_bus": {
+          "default": "",
+          "description": "ID of the boundary/source bus",
+          "title": "Source Bus",
+          "type": "string"
         },
-        "max_itr": {
-          "default": 10,
-          "description": "Maximum number of ADMM iterations per step",
-          "minimum": 1,
-          "title": "Max Itr",
-          "type": "integer"
-        },
-        "control_type": {
-          "description": "Control mode (e.g. 'real', 'reactive')",
-          "title": "Control Type",
+        "source_line": {
+          "default": "",
+          "description": "ID of the boundary/source line",
+          "title": "Source Line",
           "type": "string"
         },
         "switches": {
@@ -1321,15 +1384,47 @@
           "title": "Switches",
           "type": "array"
         },
-        "source_bus": {
-          "description": "ID of the boundary/source bus",
-          "title": "Source Bus",
-          "type": "string"
+        "vup_tol": {
+          "default": 0.001,
+          "description": "Convergence tolerance for upstream voltage mismatch",
+          "title": "Vup Tol",
+          "type": "number"
         },
-        "source_line": {
-          "description": "ID of the boundary/source line",
-          "title": "Source Line",
-          "type": "string"
+        "sdn_tol": {
+          "default": 0.001,
+          "description": "Convergence tolerance for power mismatch",
+          "title": "Sdn Tol",
+          "type": "number"
+        },
+        "rho_vup": {
+          "default": 1000.0,
+          "description": "ADMM penalty parameter for upstream voltage",
+          "title": "Rho Vup",
+          "type": "number"
+        },
+        "rho_sup": {
+          "default": 0.0,
+          "description": "ADMM penalty parameter for active power injection",
+          "title": "Rho Sup",
+          "type": "number"
+        },
+        "rho_vdn": {
+          "default": 0.0,
+          "description": "ADMM penalty parameter for downstream voltage discrepancy",
+          "title": "Rho Vdn",
+          "type": "number"
+        },
+        "rho_sdn": {
+          "default": 1000.0,
+          "description": "ADMM penalty parameter for active/reactive power flow discrepancy",
+          "title": "Rho Sdn",
+          "type": "number"
+        },
+        "max_itr": {
+          "default": 100,
+          "description": "Maximum number of ADMM iterations per step",
+          "title": "Max Itr",
+          "type": "integer"
         },
         "relaxed": {
           "default": false,
@@ -1337,64 +1432,28 @@
           "title": "Relaxed",
           "type": "boolean"
         },
-        "rho_sup": {
-          "description": "ADMM penalty parameter for active power injection",
-          "minimum": 0.0,
-          "title": "Rho Sup",
-          "type": "number"
-        },
-        "rho_vup": {
-          "description": "ADMM penalty parameter for upstream voltage",
-          "minimum": 0.0,
-          "title": "Rho Vup",
-          "type": "number"
-        },
-        "rho_sdn": {
-          "description": "ADMM penalty parameter for active/reactive power flow discrepancy",
-          "minimum": 0.0,
-          "title": "Rho Sdn",
-          "type": "number"
-        },
-        "rho_vdn": {
-          "description": "ADMM penalty parameter for downstream voltage discrepancy",
-          "minimum": 0.0,
-          "title": "Rho Vdn",
-          "type": "number"
-        },
-        "vup_tol": {
-          "description": "Convergence tolerance for upstream voltage mismatch",
-          "minimum": 0.0,
-          "title": "Vup Tol",
-          "type": "number"
-        },
-        "sdn_tol": {
-          "description": "Convergence tolerance for power mismatch",
-          "minimum": 0.0,
-          "title": "Sdn Tol",
-          "type": "number"
-        },
         "number_of_timesteps": {
-          "default": 0,
-          "description": "Total number of simulation timesteps. When > 0, the federate exits after this many steps.",
-          "minimum": 0,
-          "title": "Number of Timesteps",
+          "default": 1,
+          "description": "Total number of simulation timesteps",
+          "title": "Number Of Timesteps",
           "type": "integer"
+        },
+        "deltat": {
+          "default": 3600.0,
+          "description": "Co-simulation time step interval in seconds",
+          "title": "Deltat",
+          "type": "number"
+        },
+        "objective": {
+          "$ref": "#/$defs/ObjectiveType",
+          "default": "maximize_gen",
+          "description": "OPF objective function name: 'maximize_gen' (default), 'minimize_loss', 'minimize_curtail', or 'minimize_load'"
         }
       },
       "required": [
-        "name",
-        "control_type",
-        "switches",
-        "source_bus",
-        "source_line",
-        "rho_sup",
-        "rho_vup",
-        "rho_sdn",
-        "rho_vdn",
-        "vup_tol",
-        "sdn_tol"
+        "name"
       ],
-      "title": "ADMMConfig",
+      "title": "StaticInputs",
       "type": "object"
     }
   },
@@ -1806,15 +1865,24 @@
       "properties": {
         "name": {
           "title": "Name",
+          "description": "Unique identifier for the federate",
           "type": "string"
         },
         "csv_filename": {
-          "title": "Csv Path",
+          "title": "CSV Path",
+          "description": "Path used for .csv",
           "type": "string"
         },
         "feather_filename": {
           "title": "Feather Path",
+          "description": "Path used for .feather",
           "type": "string"
+        },
+        "time_delta": {
+          "title": "Minimum Time Resolution",
+          "description": "Simulation time resolution. Default 0.01.",
+          "type": "number",
+          "default": 0.01
         }
       },
       "required": [
@@ -1866,26 +1934,28 @@
     "inputSchema": {
       "$defs": {
         "AlgorithmParameters": {
-          "description": "Parameters for the state estimation algorithm.",
           "properties": {
             "tol": {
               "default": 5e-07,
-              "title": "Tol",
+              "title": "Tolerance",
+              "description": "Tolerance for stopping inner iterations",
               "type": "number"
             },
             "base_power": {
               "type": "number",
               "default": 100.0,
-              "title": "Base Power"
+              "title": "Base Power",
+              "description": "Internal base power"
             }
           },
-          "title": "AlgorithmParameters",
+          "title": "Algorithm Parameters",
           "type": "object"
         }
       },
       "properties": {
         "name": {
           "title": "Name",
+          "description": "Unique identifier for the federate",
           "type": "string"
         },
         "algorithm_parameters": {
@@ -1931,22 +2001,53 @@
       "properties": {
         "name": {
           "title": "Name",
+          "description": "Unique identifier for the federate",
           "type": "string"
         },
         "filename": {
           "title": "Filename",
+          "description": "Path to input data",
           "type": "string"
         },
         "data_type": {
           "title": "Data Type",
-          "type": "string"
+          "description": "Exchange type sent (MeasurementArray, BusArray, etc.)",
+          "type": "string",
+          "enum": [
+            "MeasurementArray",
+            "BusArray",
+            "EquipmentArray",
+            "EquipmentNodeArray",
+            "VoltagesMagnitude",
+            "VoltagesAngle",
+            "VoltagesReal",
+            "VoltagesImaginary",
+            "CurrentsMagnitude",
+            "CurrentsAngle",
+            "CurrentsReal",
+            "CurrentsImaginary",
+            "ImpedanceMagnitude",
+            "ImpedanceAngle",
+            "ImpedanceReal",
+            "ImpedanceImaginary",
+            "PowersMagnitude",
+            "PowersAngle",
+            "PowersReal",
+            "PowersImaginary",
+            "SolarIrradiances",
+            "Temperatures",
+            "WindSpeeds",
+            "StatesOfCharge"
+          ]
         },
         "number_of_timesteps": {
           "title": "Number Of Timesteps",
+          "description": "Number of rows of input data to send",
           "type": "integer"
         },
         "start_time_index": {
           "title": "Start Time Index",
+          "description": "Start row of input data (zero-indexed)",
           "type": "integer"
         }
       },
@@ -2112,6 +2213,122 @@
         "window_length"
       ],
       "title": "ComponentParameters",
+      "type": "object"
+    }
+  },
+  {
+    "id": "PnnlImputationFfnnComponent",
+    "name": "NN Imputation",
+    "description": "PNNL's Feed-Forward Neural Network for Imputation",
+    "definitionFile": "pnnl_imputation_ffnn.json",
+    "definition": {
+      "directory": "imputation_federate",
+      "execute_function": "imputation-sim",
+      "static_inputs": [
+        {
+          "type": "",
+          "port_id": "name"
+        },
+        {
+          "type": "",
+          "port_id": "model_name"
+        },
+        {
+          "type": "",
+          "port_id": "model_path"
+        },
+        {
+          "type": "",
+          "port_id": "deltat"
+        },
+        {
+          "type": "",
+          "port_id": "end_time"
+        }
+      ],
+      "dynamic_inputs": [
+        {
+          "type": "Topology",
+          "port_id": "topology"
+        },
+        {
+          "type": "VoltagesMagnitude",
+          "port_id": "voltages_magnitude"
+        },
+        {
+          "type": "Injection",
+          "port_id": "injections",
+          "optional": true
+        },
+        {
+          "type": "PowersReal",
+          "port_id": "powers_real",
+          "optional": true
+        },
+        {
+          "type": "PowersImaginary",
+          "port_id": "powers_imag",
+          "optional": true
+        }
+      ],
+      "dynamic_outputs": [
+        {
+          "type": "Injection",
+          "port_id": "injections"
+        },
+        {
+          "type": "VoltagesMagnitude",
+          "port_id": "voltages_magnitude"
+        },
+        {
+          "type": "PowersReal",
+          "port_id": "powers_real"
+        },
+        {
+          "type": "PowersImaginary",
+          "port_id": "powers_imag"
+        }
+      ]
+    },
+    "inputSchema": {
+      "description": "Static configuration parameters for the Imputation Federate.",
+      "properties": {
+        "name": {
+          "description": "Unique identifier for the federate instance",
+          "title": "Name",
+          "type": "string"
+        },
+        "model_name": {
+          "default": "ieee123",
+          "description": "Model architecture/feeder key (e.g. 'ieee123')",
+          "title": "Model Name",
+          "type": "string"
+        },
+        "model_path": {
+          "default": "",
+          "description": "Optional custom directory path to trained model and params",
+          "title": "Model Path",
+          "type": "string"
+        },
+        "deltat": {
+          "default": 0.1,
+          "description": "HELICS time step delta in seconds",
+          "minimum": 0.0,
+          "title": "Deltat",
+          "type": "number"
+        },
+        "end_time": {
+          "default": 86400.0,
+          "description": "Maximum simulation end time in seconds",
+          "minimum": 0.0,
+          "title": "End Time",
+          "type": "number"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "StaticInputs",
       "type": "object"
     }
   }

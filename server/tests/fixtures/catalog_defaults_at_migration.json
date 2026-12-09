@@ -1,0 +1,69 @@
+{
+  "Feeder": {
+    "use_smartds": false,
+    "user_uploads_model": false,
+    "profile_location": "gadal_ieee123/profiles",
+    "opendss_location": "gadal_ieee123/qsts",
+    "sensor_location": "gadal_ieee123/sensors.json",
+    "start_date": "2017-01-01 00:00:00",
+    "number_of_timesteps": 1,
+    "run_freq_sec": 900,
+    "start_time_index": 0,
+    "topology_output": "topology.json",
+    "use_sparse_admittance": false
+  },
+  "LinDistFlowComponent": {
+    "deltat": 0.1,
+    "control_type": 1,
+    "pf_flag": true
+  },
+  "MeasurementComponent": {
+    "additive_noise_stddev": 0.0,
+    "multiplicative_noise_stddev": 0.0,
+    "run_freq_time_step": 1.0
+  },
+  "NlpDopfComponent": {
+    "start_date": null,
+    "run_freq_sec": 900,
+    "start_time_index": 0,
+    "number_of_timesteps": 8
+  },
+  "NlpDsseComponent": {
+    "start_date": null,
+    "run_freq_sec": 900,
+    "start_time_index": 0,
+    "number_of_timesteps": 8
+  },
+  "OMOOComponent": {},
+  "DOPFPSOComponent": {},
+  "DSSEGNWLSComponent": {},
+  "EVCSComponent": {},
+  "PnnlDopfAdmmComponent": {
+    "deltat": 1.0,
+    "max_itr": 10,
+    "relaxed": false,
+    "number_of_timesteps": 0
+  },
+  "PnnlDsseEkfComponent": {},
+  "PnnlHubControlComponent": {},
+  "PnnlHubPowerComponent": {},
+  "PnnlHubVoltageComponent": {},
+  "Recorder": {},
+  "StateEstimatorComponent": {
+    "algorithm_parameters": {
+      "tol": 5e-07,
+      "base_power": 100.0
+    }
+  },
+  "PlayerComponent": {},
+  "PnnlEmtSwodComponent": {
+    "overlap_length": 25000,
+    "fs": 25000,
+    "f0_nom": 50.0,
+    "peak_thresh": 0.003,
+    "freq_max": 150.0,
+    "sideband_tol": 0.1,
+    "freq_match_tol": 0.05,
+    "deltat": 1.0
+  }
+}
