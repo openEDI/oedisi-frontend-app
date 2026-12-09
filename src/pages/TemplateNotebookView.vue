@@ -7,11 +7,11 @@
       <div class="flex-1">
         <h1 class="text-xl font-bold">Template Notebook</h1>
         <p class="text-xs text-amber-700 dark:text-amber-300">
-          {{ readOnly ? 'Read-only hosted preview for future simulation runs' : 'Starting point for future simulation runs' }}
+          {{ readOnly ? 'Read-only hosted preview for future simulation runs' : isPublic ? 'Read-only preview of a public template notebook. Load and save the template to customize your own copy.' : 'Starting point for future simulation runs' }}
         </p>
       </div>
-      <Button v-if="!readOnly" variant="destructive" size="sm" @click="handleDelete"
-        :disabled="!jupyterUrl">
+      <Button v-if="!readOnly && !isPublic" variant="destructive" size="sm"
+        @click="handleDelete" :disabled="!jupyterUrl">
         Delete Notebook
       </Button>
     </div>
@@ -38,6 +38,7 @@ const templateId = computed<string>(() => String(route.params.templateId))
 
 const jupyterUrl = ref<string | null>(null)
 const readOnly = ref(false)
+const isPublic = ref(false)
 const loading = ref(true)
 const error = ref<string | null>(null)
 
@@ -50,9 +51,11 @@ async function loadNotebook() {
       const result = await api.createTemplateNotebook(templateId.value)
       jupyterUrl.value = result.jupyter_url
       readOnly.value = result.read_only
+      isPublic.value = result.is_public
     } else {
       jupyterUrl.value = status.jupyter_url
       readOnly.value = status.read_only
+      isPublic.value = status.is_public
     }
   } catch (e) {
     error.value = `Failed to load notebook: ${e instanceof Error ? e.message : String(e)}`

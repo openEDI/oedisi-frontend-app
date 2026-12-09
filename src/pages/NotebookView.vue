@@ -10,7 +10,7 @@
           {{ readOnly ? 'Read-only hosted analysis for this simulation run' : 'Editable analysis for this simulation run' }}
         </p>
       </div>
-      <Button v-if="!readOnly" variant="secondary" size="sm" @click="handleSaveToTemplate"
+      <Button v-if="!readOnly && !templateIsPublic" variant="secondary" size="sm" @click="handleSaveToTemplate"
         :disabled="saving">
         {{ saving ? 'Saving...' : '💾 Save to Template' }}
       </Button>
@@ -41,6 +41,7 @@ const runId = computed<string>(() => String(route.params.runId))
 
 const jupyterUrl = ref<string | null>(null)
 const readOnly = ref(false)
+const templateIsPublic = ref(false)
 const loading = ref(true)
 const error = ref<string | null>(null)
 
@@ -53,9 +54,11 @@ async function loadNotebook() {
       const result = await api.createNotebook(runId.value)
       jupyterUrl.value = result.jupyter_url
       readOnly.value = result.read_only
+      templateIsPublic.value = result.template_is_public
     } else {
       jupyterUrl.value = status.jupyter_url
       readOnly.value = status.read_only
+      templateIsPublic.value = status.template_is_public
     }
   } catch (e) {
     error.value = `Failed to load notebook: ${e instanceof Error ? e.message : String(e)}`

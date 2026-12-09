@@ -29,8 +29,17 @@
         <Card v-for="config in savedConfigs" :key="config.id"
           class="hover:shadow-md transition-shadow">
           <CardHeader>
-            <CardTitle>{{ config.name }}</CardTitle>
+            <div class="flex items-center gap-2">
+              <CardTitle>{{ config.name }}</CardTitle>
+              <span v-if="config.isPublic"
+                class="rounded-full bg-primary/10 px-2 py-1 text-xs font-medium text-primary">
+                Public
+              </span>
+            </div>
             <CardDescription>{{ config.description }}</CardDescription>
+            <p v-if="config.isPublic" class="text-xs text-muted-foreground">
+              Load this template to customize a personal copy.
+            </p>
           </CardHeader>
           <CardContent class="flex items-start justify-between gap-4">
             <div class="flex-1">
@@ -73,7 +82,8 @@
               <Button variant="outline" @click="downloadTemplate(config)">
                 Download JSON
               </Button>
-              <Button variant="destructive" @click="deleteTemplate(config.id)">
+              <Button v-if="!config.isPublic" variant="destructive"
+                @click="deleteTemplate(config.id)">
                 Delete
               </Button>
             </div>
@@ -150,7 +160,8 @@ const loadTemplate = (config: TemplateData) => {
 }
 
 const downloadTemplate = (config: TemplateData) => {
-  const jsonString = JSON.stringify(config, null, 2)
+  // isPublic is set by the server for display only and is not template data.
+  const jsonString = JSON.stringify({ ...config, isPublic: undefined }, null, 2)
   const blob = new Blob([jsonString], { type: 'application/json' })
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')

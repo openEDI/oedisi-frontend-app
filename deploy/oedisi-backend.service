@@ -8,6 +8,10 @@
 #   systemctl status oedisi-backend     # check it came up
 #   journalctl -u oedisi-backend -f     # follow logs
 #
+# Public templates are synced separately and take effect without a restart.
+# After cloning or pulling oedisi-templates, run as the service user from server/:
+#   OEDISI_TEMPLATES=/srv/oedisi-templates uv run install_templates.py --yes
+#
 # The backend binds 127.0.0.1:3001 only.
 
 [Unit]
