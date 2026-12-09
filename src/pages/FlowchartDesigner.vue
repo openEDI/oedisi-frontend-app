@@ -583,6 +583,7 @@ const saveTemplate = async () => {
 
   try {
     await api.saveTemplate(config, originalTemplateId.value)
+    originalTemplateId.value = config.id
     saveDialogOpen.value = false
   } catch (error) {
     console.error('Error saving template:', error)
@@ -632,6 +633,7 @@ const saveAndRunTemplate = async () => {
   try {
     try {
       await api.saveTemplate(config, originalTemplateId.value)
+      originalTemplateId.value = config.id
     } catch (error) {
       console.error('Error saving template:', error)
       alert('Failed to save template. Please try again.')
