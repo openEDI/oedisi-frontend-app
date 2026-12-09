@@ -19,6 +19,7 @@ import re
 import shutil
 import signal
 import socket
+import stat
 import sys
 import tempfile
 import uuid
@@ -77,6 +78,7 @@ class AppWiringDiagram(WiringDiagram):
 SERVER_DIR = Path(__file__).resolve().parent
 DATA_DIR = SERVER_DIR.parent / "data"
 TEMPLATES_DIR = Path(os.environ.get("OEDISI_TEMPLATES_DIR", DATA_DIR / "templates"))
+PUBLIC_TEMPLATES_DIR = DATA_DIR / "public_templates"
 RUNS_DIR = Path(os.environ.get("OEDISI_RUNS_DIR", SERVER_DIR / "runs"))
 COMPONENTS_JSON_PATH = SERVER_DIR / "components.json"
 CATALOG_JSON_PATH = SERVER_DIR.parent / "src" / "lib" / "catalog.json"
@@ -333,6 +335,27 @@ def _template_path(user: str, template_id: str) -> Path:
     return canonical  # return canonical path (will 404 naturally)
 
 
+def _public_template_path(template_id: str) -> Path:
+    _validate_template_id(template_id)
+    return PUBLIC_TEMPLATES_DIR / template_id / "template.json"
+
+
+def _public_template_notebook_path(template_id: str) -> Path:
+    _validate_template_id(template_id)
+    return PUBLIC_TEMPLATES_DIR / template_id / "notebook.ipynb"
+
+
+def _resolve_template_path(user: str, template_id: str) -> tuple[Path, bool]:
+    user_path = _template_path(user, template_id)
+    if user_path.is_file():
+        return user_path, False
+
+    public_path = _public_template_path(template_id)
+    if public_path.is_file():
+        return public_path, True
+    return user_path, False
+
+
 def _validate_template_payload(template: dict[str, Any]) -> None:
     required_str = ("id", "name", "description", "createdAt")
     for key in required_str:
@@ -416,23 +439,57 @@ def _migrate_templates() -> None:
 def list_templates(user: CurrentUser) -> list[dict[str, Any]]:
     user_dir = _user_templates_dir(user)
     user_dir.mkdir(parents=True, exist_ok=True)
-    templates: list[dict[str, Any]] = []
+
+    templates_by_id: dict[str, dict[str, Any]] = {}
+    if PUBLIC_TEMPLATES_DIR.is_dir():
+        for path in sorted(PUBLIC_TEMPLATES_DIR.glob("*/template.json")):
+            try:
+                template = _read_template(path)
+            except (OSError, json.JSONDecodeError) as exc:
+                logging.error("Unable to read public template %s: %s", path, exc)
+                continue
+            template_id = template.get("id") if isinstance(template, dict) else None
+            if (
+                not isinstance(template_id, str)
+                or not TEMPLATE_ID_PATTERN.fullmatch(template_id)
+                or path.parent.name != template_id
+            ):
+                logging.error("Skipping public template with invalid id at %s", path)
+                continue
+            template_data = dict(template)
+            template_data["isPublic"] = True
+            templates_by_id[template_id] = template_data
+
+    templates_without_id: list[dict[str, Any]] = []
     for path in user_dir.glob("*.json"):
         try:
-            templates.append(_read_template(path))
-        except json.JSONDecodeError:
+            template = _read_template(path)
+        except (OSError, json.JSONDecodeError):
             # Skip corrupt files; the JS server logged-and-skipped too.
             continue
+        if not isinstance(template, dict):
+            continue
+        template_data = dict(template)
+        template_data["isPublic"] = False
+        template_id = template_data.get("id")
+        if isinstance(template_id, str):
+            templates_by_id[template_id] = template_data
+        else:
+            templates_without_id.append(template_data)
+
+    templates = [*templates_by_id.values(), *templates_without_id]
     templates.sort(key=lambda t: t.get("createdAt", ""), reverse=True)
     return templates
 
 
 @app.get("/api/templates/{template_id}")
 def get_template(template_id: str, user: CurrentUser) -> dict[str, Any]:
-    path = _template_path(user, template_id)
-    if not path.exists():
+    path, is_public = _resolve_template_path(user, template_id)
+    if not path.is_file():
         raise HTTPException(status_code=404, detail="Template not found")
-    return _read_template(path)
+    template = _read_template(path)
+    template["isPublic"] = is_public
+    return template
 
 
 @app.post("/api/templates")
@@ -452,10 +509,11 @@ def create_template(
     if original_template_id:
         _validate_template_id(original_template_id)
     _validate_template_payload(template)
+    template.pop("isPublic", None)
     _atomic_write_json(_template_path(user, template["id"]), template)
 
     if original_template_id and original_template_id != template["id"]:
-        src = _template_notebook_path(user, original_template_id)
+        src = _template_notebook_source_path(user, original_template_id)
         dest = _template_notebook_path(user, template["id"])
         if src.exists() and not dest.exists():
             dest.parent.mkdir(parents=True, exist_ok=True)
@@ -474,11 +532,13 @@ def update_template(
     template["id"] = template_id
 
     path = _template_path(user, template_id)
-    if path.exists():
-        existing = _read_template(path)
+    existing_path = path if path.is_file() else _public_template_path(template_id)
+    if existing_path.is_file():
+        existing = _read_template(existing_path)
         if existing.get("createdAt"):
             template["createdAt"] = existing["createdAt"]
 
+    template.pop("isPublic", None)
     _validate_template_payload(template)
     _atomic_write_json(path, template)
     return {"success": True, "message": "Template updated successfully"}
@@ -487,7 +547,12 @@ def update_template(
 @app.delete("/api/templates/{template_id}")
 def delete_template(template_id: str, user: CurrentUser) -> dict[str, Any]:
     path = _template_path(user, template_id)
-    if not path.exists():
+    if not path.is_file():
+        if _public_template_path(template_id).is_file():
+            raise HTTPException(
+                status_code=403,
+                detail="Public templates cannot be deleted. Save a personal copy first.",
+            )
         raise HTTPException(status_code=404, detail="Template not found")
     path.unlink()
     template_notebook_dir = _template_notebook_path(user, template_id).parent
@@ -1153,6 +1218,67 @@ def _template_notebook_path(user: str, template_id: str) -> Path:
     return _user_runs_dir(user) / "_notebooks" / template_id / NOTEBOOK_FILENAME
 
 
+def _public_notebook_preview_path(user: str, template_id: str) -> Path:
+    """Per-user copy of a public notebook, since Jupyter only serves RUNS_DIR."""
+    _validate_template_id(template_id)
+    return _user_runs_dir(user) / "_public_notebooks" / template_id / NOTEBOOK_FILENAME
+
+
+def _template_notebook_source_path(user: str, template_id: str) -> Path:
+    """Notebook that runs and copies of a template start from.
+
+    Public templates always use the synced public notebook so a re-sync reaches
+    every user. A private template uses its own notebook, falling back to the
+    public notebook it overrides when it has none.
+    """
+    _, is_public = _resolve_template_path(user, template_id)
+    public_path = _public_template_notebook_path(template_id)
+    if is_public:
+        return public_path
+    user_path = _template_notebook_path(user, template_id)
+    if not user_path.is_file() and public_path.is_file():
+        return public_path
+    return user_path
+
+
+def _public_notebook_preview_is_current(user: str, template_id: str) -> bool:
+    source = _public_template_notebook_path(template_id)
+    preview = _public_notebook_preview_path(user, template_id)
+    return (
+        source.is_file()
+        and preview.is_file()
+        and preview.read_bytes() == source.read_bytes()
+    )
+
+
+def _refresh_public_notebook_preview(user: str, template_id: str) -> bool:
+    """Replace a missing or stale preview with the synced public notebook.
+
+    The preview is read-only so JupyterLab does not save edits that the next
+    refresh would discard. Returns True when the preview was (re)written.
+    """
+    if _public_notebook_preview_is_current(user, template_id):
+        return False
+    source = _public_template_notebook_path(template_id)
+    preview = _public_notebook_preview_path(user, template_id)
+    preview.parent.mkdir(parents=True, exist_ok=True)
+    fd, temp_name = tempfile.mkstemp(prefix=f".{preview.name}.", dir=preview.parent)
+    os.close(fd)
+    temp_path = Path(temp_name)
+    try:
+        shutil.copyfile(source, temp_path)
+        os.chmod(temp_path, stat.S_IRUSR | stat.S_IRGRP | stat.S_IROTH)
+        if preview.exists():
+            # Windows cannot replace a read-only file.
+            os.chmod(preview, stat.S_IRUSR | stat.S_IWUSR)
+        os.replace(temp_path, preview)
+    finally:
+        if temp_path.exists():
+            os.chmod(temp_path, stat.S_IRUSR | stat.S_IWUSR)
+            temp_path.unlink()
+    return True
+
+
 def _make_blank_notebook(data_dir: Path) -> nbformat.NotebookNode:
     """Create a minimal .ipynb pre-populated with a data path."""
     nb = nbformat.v4.new_notebook()
@@ -1173,7 +1299,7 @@ def _copy_template_notebook_to_run(user: str, template_id: str, run_dir: Path) -
 
     Returns True if a template notebook was found and copied.
     """
-    src = _template_notebook_path(user, template_id)
+    src = _template_notebook_source_path(user, template_id)
     if not src.exists():
         return False
     dest = run_dir / NOTEBOOK_FILENAME
@@ -1206,9 +1332,19 @@ def _jupyter_notebook_url(user: str, run_id: str) -> str:
     return f"{_notebook_url_prefix()}/{user}/{run_id}/{NOTEBOOK_FILENAME}"
 
 
-def _jupyter_template_notebook_url(user: str, template_id: str) -> str:
-    """Return the notebook URL path for a template."""
-    return f"{_notebook_url_prefix()}/{user}/_notebooks/{template_id}/{NOTEBOOK_FILENAME}"
+def _jupyter_template_notebook_url(
+    user: str, template_id: str, is_public: bool = False
+) -> str:
+    """Return the notebook URL path for a template or a public template preview."""
+    folder = "_public_notebooks" if is_public else "_notebooks"
+    return f"{_notebook_url_prefix()}/{user}/{folder}/{template_id}/{NOTEBOOK_FILENAME}"
+
+
+def _run_template_is_public(user: str, record: RunRecord) -> bool:
+    if not record.template_id:
+        return False
+    _, is_public = _resolve_template_path(user, record.template_id)
+    return is_public
 
 
 @app.post("/api/runs/{run_id}/notebook")
@@ -1218,6 +1354,7 @@ def create_notebook(run_id: RunId, user: CurrentUser) -> dict[str, Any]:
     Tries to copy from the originating template first; falls back to a blank notebook.
     """
     record = _get_owned_run(run_id, user)
+    template_is_public = _run_template_is_public(user, record)
     path = _notebook_path(user, run_id)
     if path.exists():
         return {
@@ -1225,6 +1362,7 @@ def create_notebook(run_id: RunId, user: CurrentUser) -> dict[str, Any]:
             "created": False,
             "jupyter_url": _jupyter_notebook_url(user, run_id),
             "read_only": _is_multi_user(),
+            "template_is_public": template_is_public,
         }
     run_dir = _user_runs_dir(user) / run_id
     # Try copying from template notebook
@@ -1234,6 +1372,7 @@ def create_notebook(run_id: RunId, user: CurrentUser) -> dict[str, Any]:
             "created": True,
             "jupyter_url": _jupyter_notebook_url(user, run_id),
             "read_only": _is_multi_user(),
+            "template_is_public": template_is_public,
         }
     # Fallback: create blank
     nb = _make_blank_notebook(run_dir)
@@ -1244,18 +1383,20 @@ def create_notebook(run_id: RunId, user: CurrentUser) -> dict[str, Any]:
         "created": True,
         "jupyter_url": _jupyter_notebook_url(user, run_id),
         "read_only": _is_multi_user(),
+        "template_is_public": template_is_public,
     }
 
 
 @app.get("/api/runs/{run_id}/notebook")
 def get_notebook_status(run_id: RunId, user: CurrentUser) -> dict[str, Any]:
     """Check whether a notebook exists for this run."""
-    _get_owned_run(run_id, user)
+    record = _get_owned_run(run_id, user)
     path = _notebook_path(user, run_id)
     return {
         "exists": path.exists(),
         "jupyter_url": _jupyter_notebook_url(user, run_id),
         "read_only": _is_multi_user(),
+        "template_is_public": _run_template_is_public(user, record),
     }
 
 
@@ -1268,8 +1409,17 @@ def save_notebook_to_template(run_id: RunId, user: CurrentUser) -> dict[str, Any
     src = _notebook_path(user, run_id)
     if not src.exists():
         raise HTTPException(status_code=404, detail="Run notebook not found")
-    if not _template_path(user, record.template_id).exists():
+    template_path, is_public = _resolve_template_path(user, record.template_id)
+    if not template_path.is_file():
         raise HTTPException(status_code=404, detail="Template no longer exists")
+    if is_public:
+        raise HTTPException(
+            status_code=403,
+            detail=(
+                "Public template notebooks are read-only. Save the template as "
+                "your own to customize its notebook."
+            ),
+        )
     dest = _template_notebook_path(user, record.template_id)
     nb = nbformat.read(str(src), as_version=4)
     # Strip run-specific DATA_DIR so template stays generic
@@ -1305,10 +1455,28 @@ def delete_notebook(run_id: RunId, user: CurrentUser) -> dict[str, bool]:
 def create_template_notebook(
     template_id: str, user: CurrentUser
 ) -> dict[str, Any]:
-    """Create a blank notebook for a template."""
-    # Verify template exists
-    if not _template_path(user, template_id).exists():
+    """Create a blank notebook for a template.
+
+    Public templates are read-only, so this refreshes the user's preview of the
+    synced public notebook instead.
+    """
+    template_path, is_public = _resolve_template_path(user, template_id)
+    if not template_path.is_file():
         raise HTTPException(status_code=404, detail="Template not found")
+    if is_public:
+        if not _public_template_notebook_path(template_id).is_file():
+            raise HTTPException(
+                status_code=404, detail="Public template notebook not found"
+            )
+        return {
+            "exists": True,
+            "created": _refresh_public_notebook_preview(user, template_id),
+            "jupyter_url": _jupyter_template_notebook_url(
+                user, template_id, is_public=True
+            ),
+            "read_only": _is_multi_user(),
+            "is_public": True,
+        }
     path = _template_notebook_path(user, template_id)
     if path.exists():
         return {
@@ -1316,6 +1484,18 @@ def create_template_notebook(
             "created": False,
             "jupyter_url": _jupyter_template_notebook_url(user, template_id),
             "read_only": _is_multi_user(),
+            "is_public": is_public,
+        }
+    source_path = _template_notebook_source_path(user, template_id)
+    if source_path.is_file():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source_path, path)
+        return {
+            "exists": True,
+            "created": True,
+            "jupyter_url": _jupyter_template_notebook_url(user, template_id),
+            "read_only": _is_multi_user(),
+            "is_public": is_public,
         }
     nb = _make_blank_notebook(Path("<run data will appear here>"))
     # Replace the placeholder with a generic comment for templates
@@ -1338,6 +1518,7 @@ def create_template_notebook(
         "created": True,
         "jupyter_url": _jupyter_template_notebook_url(user, template_id),
         "read_only": _is_multi_user(),
+        "is_public": is_public,
     }
 
 
@@ -1345,14 +1526,23 @@ def create_template_notebook(
 def get_template_notebook_status(
     template_id: str, user: CurrentUser
 ) -> dict[str, Any]:
-    """Check whether a notebook exists for this template."""
-    if not _template_path(user, template_id).exists():
+    """Check whether the notebook at jupyter_url is ready to open.
+
+    For a public template that means the user's preview matches the synced
+    notebook; when it does not, POST refreshes it.
+    """
+    template_path, is_public = _resolve_template_path(user, template_id)
+    if not template_path.is_file():
         raise HTTPException(status_code=404, detail="Template not found")
-    path = _template_notebook_path(user, template_id)
+    if is_public:
+        exists = _public_notebook_preview_is_current(user, template_id)
+    else:
+        exists = _template_notebook_path(user, template_id).is_file()
     return {
-        "exists": path.exists(),
-        "jupyter_url": _jupyter_template_notebook_url(user, template_id),
+        "exists": exists,
+        "jupyter_url": _jupyter_template_notebook_url(user, template_id, is_public),
         "read_only": _is_multi_user(),
+        "is_public": is_public,
     }
 
 
@@ -1361,8 +1551,14 @@ def delete_template_notebook(
     template_id: str, user: CurrentUser
 ) -> dict[str, bool]:
     """Delete the notebook file for this template."""
-    if not _template_path(user, template_id).exists():
+    template_path, is_public = _resolve_template_path(user, template_id)
+    if not template_path.is_file():
         raise HTTPException(status_code=404, detail="Template not found")
+    if is_public:
+        raise HTTPException(
+            status_code=403,
+            detail="Public template notebooks cannot be deleted.",
+        )
     path = _template_notebook_path(user, template_id)
     if not path.exists():
         raise HTTPException(status_code=404, detail="Notebook not found")

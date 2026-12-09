@@ -25,6 +25,8 @@ export interface TemplateData {
   id: string
   name: string
   description: string
+  category?: string
+  isPublic?: boolean
   nodes: Node<NodeData>[]
   edges: Edge<EdgeData>[]
   createdAt: string
