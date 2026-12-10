@@ -77,6 +77,27 @@
   --sidebar-accent-foreground: oklch(0.208 0.042 265.755);
   --sidebar-border: oklch(0.929 0.013 255.508);
   --sidebar-ring: oklch(0.704 0.04 256.788);
+  --role-source: var(--color-green-500);
+  --role-preprocessing: var(--color-amber-500);
+  --role-output: var(--color-blue-500);
+  --role-algorithm: var(--color-slate-400);
+  --role-other: var(--color-slate-400);
+}
+
+[data-role='source'] {
+  --role-color: var(--role-source);
+}
+[data-role='preprocessing'] {
+  --role-color: var(--role-preprocessing);
+}
+[data-role='output'] {
+  --role-color: var(--role-output);
+}
+[data-role='algorithm'] {
+  --role-color: var(--role-algorithm);
+}
+[data-role='other'] {
+  --role-color: var(--role-other);
 }
 
 @media (prefers-color-scheme: dark) {

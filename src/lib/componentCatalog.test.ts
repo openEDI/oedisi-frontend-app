@@ -1,9 +1,19 @@
-import { COMPONENT_CATALOG, makeDefaults } from '@/lib/componentCatalog'
+import {
+  COMPONENT_CATALOG,
+  makeDefaults,
+  SECTION_MAP,
+} from '@/lib/componentCatalog'
 import { describe, it, expect } from 'vitest'
 
 describe('componentCatalog', () => {
   it('has Feeder first', () => {
     expect(COMPONENT_CATALOG[0].id === 'Feeder').toBe(true)
+  })
+  it('has sections and roles', () => {
+    const unmapped = COMPONENT_CATALOG.map((component) => component.id).filter(
+      (id) => !(id in SECTION_MAP)
+    )
+    expect(unmapped).toEqual([])
   })
 })
 
