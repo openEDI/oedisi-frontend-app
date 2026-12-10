@@ -1,5 +1,6 @@
 <template>
-  <div class="custom-node" :class="{ selected: selected }">
+  <div class="custom-node" :class="{ selected: selected }"
+    :data-role="getCategory(data.componentType ?? 'null').role">
     <Handle type="target" :position="Position.Left" />
     <div class="node-content">
       <div v-if="data.config?.name">
@@ -18,17 +19,18 @@
 import { Handle, Position } from '@vue-flow/core'
 import type { NodeProps } from '@vue-flow/core'
 import type { NodeData } from '@/lib/flowTypes'
+import { getCategory } from '@/lib/componentCatalog';
 
 defineProps<NodeProps<NodeData>>()
 </script>
 
 <style scoped>
 .custom-node {
-  background: var(--card);
-  border: 2px solid var(--border);
-  border-radius: 8px;
-  padding: 12px 16px;
-  min-width: 120px;
+  background: color-mix(in oklab, var(--role-color) 25%, var(--card));
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 6px 8px;
+  min-width: 100px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
   position: relative;
 }
@@ -54,7 +56,7 @@ defineProps<NodeProps<NodeData>>()
 
 .node-label {
   font-weight: 500;
-  font-size: 14px;
+  font-size: 12px;
   color: var(--foreground);
   text-align: center;
 }
@@ -67,10 +69,10 @@ defineProps<NodeProps<NodeData>>()
 }
 
 :deep(.vue-flow__handle) {
-  width: 10px;
-  height: 10px;
+  width: 8px;
+  height: 8px;
   background: #3b82f6;
-  border: 2px solid var(--background);
+  border: 1px solid var(--background);
   border-radius: 50%;
 }
 </style>

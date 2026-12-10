@@ -22,14 +22,22 @@
     <div class="flex-1 flex min-h-0">
       <div class="w-64 bg-card border-r p-6 overflow-y-auto">
         <h2 class="text-lg font-semibold mb-6">Components</h2>
-        <div class="space-y-4">
-          <div v-for="component in components" :key="component.id"
-            class="p-4 bg-muted rounded-lg cursor-move hover:bg-muted/80 transition-colors"
-            draggable="true" @dragstart="(e) => onDragStart(component.id, e)">
-            <h3 class="font-medium text-sm">{{ component.name }}</h3>
-            <p class="text-xs text-muted-foreground">{{ component.description }}
-            </p>
-          </div>
+        <div class="space-y-1">
+          <details
+            v-for="{ section, label, components: sectionComponents } in COMPONENT_SECTIONS"
+            :key="section" class="space-y-2" open>
+            <summary class="cursor-pointer text-sm font-semibold py-1">{{ label
+            }}</summary>
+            <div v-for="component in sectionComponents" :key="component.id"
+              :data-role="getCategory(component.id).role"
+              class="p-2 rounded-r-lg cursor-move border-l-4 border-(--role-color) bg-(--role-color)/15 transition-colors"
+              draggable="true" @dragstart="(e) => onDragStart(component.id, e)">
+              <h3 class="font-medium text-sm">{{ component.name }}</h3>
+              <p class="text-xs text-muted-foreground">{{ component.description
+              }}
+              </p>
+            </div>
+          </details>
         </div>
       </div>
 
@@ -206,7 +214,7 @@ import { MiniMap } from '@vue-flow/minimap'
 import { api, StartError } from '@/lib/api'
 import { RUN_BUSY_MESSAGE, runAvailability } from '@/lib/runAvailability'
 import type { PortDefinition, EdgeWire, EdgeData, NodeData, TemplateData } from '@/lib/flowTypes'
-import { COMPONENT_CATALOG, makeDefaults } from '@/lib/componentCatalog'
+import { COMPONENT_CATALOG, getCategory, makeDefaults, SECTION_LABELS, SECTIONS } from '@/lib/componentCatalog'
 import type { Node, Edge, Connection } from '@vue-flow/core'
 import CustomNode from '@/components/CustomNode.vue'
 import CustomEdge from '@/components/CustomEdge.vue'
@@ -260,6 +268,9 @@ const edgeTypes = {
 const router = useRouter()
 const navigate = (path: string) => router.push(path)
 
+const COMPONENT_SECTIONS = SECTIONS.map((section) => {
+  return { section, label: SECTION_LABELS[section], components: COMPONENT_CATALOG.filter((component) => getCategory(component.id).section === section) }
+}).filter(({ components }) => components.length > 0)
 const components = COMPONENT_CATALOG
 
 const nodes = ref<Node[]>([])
