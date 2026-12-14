@@ -77,6 +77,26 @@ uv --directory server sync
 # Sync co-simulation components (requires setting OEDISI_COMPONENTS environment variable)
 export OEDISI_COMPONENTS="$HOME/dev/oedisi-components/Components"
 npm run setup:components
+
+# Sync public templates from the local oedisi-templates checkout
+export OEDISI_TEMPLATES="$HOME/dev/oedisi-templates"
+npm run setup:templates -- --dry-run
+npm run setup:templates
+```
+
+`OEDISI_TEMPLATES` points to the templates repository root. This is separate
+from `OEDISI_TEMPLATES_DIR`, which optionally changes where the app stores
+users' private templates. Public templates are shared read-only defaults; use
+**Load** in the app to create and customize a personal copy.
+
+`data/public_templates/` mirrors the templates repository. After pulling
+oedisi-templates, re-run `npm run setup:templates` to add, update, and remove
+public templates; the server picks up the changes without a restart. Updates
+and removals ask for confirmation, and in non-interactive shells (scripts,
+deployments) they are kept unless you pass `--yes`:
+
+```bash
+npm run setup:templates -- --yes
 ```
 
 3. Start the development servers:
@@ -167,6 +187,9 @@ Embedded JupyterLab environment for custom analysis:
 - Notebooks are saved at `server/runs/<user>/<run_id>/notebook.ipynb`
 - Changes persist across sessions
 - Notebooks can be deleted from the UI
+- Runs of public templates start from the latest synced public notebook. Public
+  template notebooks open as read-only previews and cannot be overwritten with
+  **Save to Template**; save the template as your own to customize its notebook
 
 ### Simulation Status
 

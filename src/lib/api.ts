@@ -288,6 +288,7 @@ export const api = {
     created: boolean
     jupyter_url: string
     read_only: boolean
+    template_is_public: boolean
   }> {
     const response = await fetch(`${API_BASE_URL}/runs/${run_id}/notebook`, {
       method: 'POST',
@@ -302,7 +303,12 @@ export const api = {
   },
   async getNotebookStatus(
     run_id: string
-  ): Promise<{ exists: boolean; jupyter_url: string; read_only: boolean }> {
+  ): Promise<{
+    exists: boolean
+    jupyter_url: string
+    read_only: boolean
+    template_is_public: boolean
+  }> {
     const response = await fetch(`${API_BASE_URL}/runs/${run_id}/notebook`, {
       method: 'GET',
     })
@@ -347,6 +353,7 @@ export const api = {
     created: boolean
     jupyter_url: string
     read_only: boolean
+    is_public: boolean
   }> {
     const response = await fetch(
       `${API_BASE_URL}/templates/${templateId}/notebook`,
@@ -362,7 +369,12 @@ export const api = {
   },
   async getTemplateNotebookStatus(
     templateId: string
-  ): Promise<{ exists: boolean; jupyter_url: string; read_only: boolean }> {
+  ): Promise<{
+    exists: boolean
+    jupyter_url: string
+    read_only: boolean
+    is_public: boolean
+  }> {
     const response = await fetch(
       `${API_BASE_URL}/templates/${templateId}/notebook`,
       { method: 'GET' }

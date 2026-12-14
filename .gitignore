@@ -29,6 +29,7 @@ dist-ssr
 .env.*.local
 
 # Data folder (template storage)
+data/public_templates/
 data/templates/*.json
 data/templates/dev/*.json
 !data/.gitkeep
